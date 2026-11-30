@@ -73,21 +73,47 @@ details li{margin-bottom:6px}
 .tog{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .tog input{width:52px;height:30px;min-height:0;accent-color:var(--ok)}
 .guide{border-top:1px solid var(--line);padding:12px 0}.guide:first-child{border-top:0;padding-top:0}.guide h3{margin:0 0 6px;font-size:16px}.guide ol{margin:0;padding-left:22px}.guide li{margin-bottom:6px}.mine{display:inline-block;font-size:12px;font-weight:600;background:var(--ok);color:#fff;border-radius:10px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.top{display:flex;align-items:center;gap:12px;padding:16px max(4vw,16px) 6px;max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(22px,4vw,30px);line-height:1.1;margin:0}.top p{margin:2px 0 0;color:var(--mut);font-size:15px;font-weight:600}
+.iconbtn{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);cursor:pointer}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+.drawer{position:fixed;top:0;bottom:0;left:0;width:min(320px,86vw);z-index:21;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .22s ease;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);visibility:hidden}
+.drawer.open{transform:none;visibility:visible}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px 8px 18px;font-size:17px}
+.mlist{list-style:none;margin:0;padding:4px 10px;overflow-y:auto}
+.mi{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-height:52px;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.mi:hover{background:light-dark(#eef1f3,#2a3035)}
+.mi[aria-selected=true]{background:var(--acc);color:var(--panel)}
+.mi[aria-selected=true] .ms{color:inherit;opacity:.8}
+.mt{font-size:16px;font-weight:600}.ms{font-size:13px;color:var(--mut)}
+.dfoot{margin-top:auto;border-top:1px solid var(--line);padding:10px}
+.mi.set{flex-direction:row;align-items:center;gap:10px}
+.top .desk{display:none;font-weight:400}
+@media(min-width:821px){
+ .iconbtn,.scrim,.dhead,.ms,#curName{display:none!important}.top .desk{display:block}
+ .drawer{position:static;transform:none;visibility:visible;width:auto;flex-direction:row;flex-wrap:wrap;gap:6px;background:transparent;border:0;padding:10px max(4vw,16px) 0;max-width:1240px;margin:0 auto;transition:none}
+ .mlist{display:flex;flex-wrap:wrap;gap:6px;padding:0;overflow:visible}
+ .mi{width:auto;min-height:44px;flex-direction:row;align-items:center;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:var(--panel)}
+ .mi:hover{background:var(--panel)}
+ .mi[aria-selected=true],.mi[aria-selected=true]:hover{background:var(--acc);border-color:var(--acc);color:var(--panel)}
+ .mt{font-size:15px}
+ .dfoot{margin:0;border:0;padding:0}
+ .mi.set{gap:6px}.mi.set svg{width:18px;height:18px}
+}
 .reset{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;min-height:44px;padding:6px 14px;cursor:pointer}
 </style>
 </head>
 <body>
-<header>
-<h1>Elektrokontroll</h1>
-<p>Kalkulator for kursberegning etter NEK 400. Fungerer offline.</p>
+<header class="top">
+<button type="button" id="menuBtn" class="iconbtn" aria-label="Åpne meny" aria-expanded="false" aria-controls="tabs"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+<div><h1>Elektrokontroll</h1><p id="curName">Krav 1 og 2</p><p class="desk">Kalkulator for kursberegning etter NEK 400. Fungerer offline.</p></div>
 </header>
-<nav class="tabs" role="tablist" id="tabs">
-  <button type="button" role="tab" data-tab="krav" aria-selected="true">Krav 1 og 2</button>
-  <button type="button" role="tab" data-tab="spenningsfall" aria-selected="false">Spenningsfall</button>
-  <button type="button" role="tab" data-tab="kortslutning" aria-selected="false">Kortslutning</button>
-  <button type="button" role="tab" data-tab="varmekabel" aria-selected="false">Varmekabel</button>
-  <button type="button" role="tab" data-tab="kontinuitet" aria-selected="false">Beregnet kontinuitet</button>
-  <button type="button" role="tab" data-tab="innstillinger" aria-selected="false">Innstillinger</button>
+<div id="scrim" class="scrim" hidden></div>
+<nav class="drawer" id="tabs" aria-label="Kalkulatorer">
+  <div class="dhead"><b>Kalkulatorer</b><button type="button" id="menuClose" class="iconbtn" aria-label="Lukk meny"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <ul class="mlist"><li><button type="button" class="mi" data-tab="krav" aria-selected="true"><span class="mt">Krav 1 og 2</span><span class="ms">Overbelastningsvern, Iz og I2</span></button></li><li><button type="button" class="mi" data-tab="spenningsfall" aria-selected="false"><span class="mt">Spenningsfall</span><span class="ms">ΔU i kursen og totalt</span></button></li><li><button type="button" class="mi" data-tab="kortslutning" aria-selected="false"><span class="mt">Kortslutning</span><span class="ms">Målt Ik og utkobling</span></button></li><li><button type="button" class="mi" data-tab="varmekabel" aria-selected="false"><span class="mt">Varmekabel</span><span class="ms">CC-avstand og W/m²</span></button></li><li><button type="button" class="mi" data-tab="kontinuitet" aria-selected="false"><span class="mt">Beregnet kontinuitet</span><span class="ms">Forventet motstand i leder</span></button></li></ul>
+  <div class="dfoot"><button type="button" class="mi set" data-tab="innstillinger" aria-selected="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="mt">Innstillinger</span></button></div>
 </nav>
 
 <main class="wrap" id="tab-krav" data-panel="krav">
@@ -473,8 +499,14 @@ fields.forEach(k=>{$(k).addEventListener('input',calc);$(k).addEventListener('ch
 $('mat').addEventListener('change',()=>{fillSizes();calc()});
 $('setAl').addEventListener('change',calc);
 const TABS=['krav','spenningsfall','kortslutning','varmekabel','kontinuitet','innstillinger'];
-function showTab(t){if(!TABS.includes(t))t='krav';document.querySelectorAll('[data-panel]').forEach(p=>p.classList.toggle('hide',p.dataset.panel!==t));document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$('mini').style.visibility=t==='krav'?'visible':'hidden'}
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){history.replaceState(null,'','#'+b.dataset.tab);showTab(b.dataset.tab)}});
+function showTab(t){if(!TABS.includes(t))t='krav';document.querySelectorAll('[data-panel]').forEach(p=>p.classList.toggle('hide',p.dataset.panel!==t));document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));$('mini').style.visibility=t==='krav'?'visible':'hidden';const cur=document.querySelector(`#tabs [data-tab="${t}"] .mt`);$('curName').textContent=cur?cur.textContent:''}
+const MOB=matchMedia('(max-width:820px)');function syncAria(){if(MOB.matches)$('tabs').setAttribute('aria-hidden',!$('tabs').classList.contains('open'));else{$('tabs').removeAttribute('aria-hidden');$('tabs').classList.remove('open');$('scrim').hidden=true}}
+function setMenu(open){if(!MOB.matches)return;$('tabs').classList.toggle('open',open);$('scrim').hidden=!open;syncAria();$('menuBtn').setAttribute('aria-expanded',open);
+  if(open){const a=$('tabs').querySelector('.mi[aria-selected=true]')||$('tabs').querySelector('.mi');a.focus()}else $('menuBtn').focus()}
+syncAria();try{MOB.addEventListener('change',syncAria)}catch(e){}
+$('menuBtn').addEventListener('click',()=>setMenu(true));$('menuClose').addEventListener('click',()=>setMenu(false));$('scrim').addEventListener('click',()=>setMenu(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('tabs').classList.contains('open'))setMenu(false)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){history.replaceState(null,'','#'+b.dataset.tab);showTab(b.dataset.tab);setMenu(false);scrollTo(0,0)}});
 window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
 $('sys').addEventListener('change',()=>{$('nl').value=$('sys').value==='1-230'?'2':'3';calc()});
 $('reset').addEventListener('click',()=>{fields.forEach(k=>$(k).value=defaults[k]);setSeg('rule','bolig');setSeg('ibmode','a');fillSizes();calc()});
