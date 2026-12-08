@@ -245,6 +245,7 @@ details li{margin-bottom:6px}
       <div class="matw hide"><label for="sf_mat">Ledermateriale</label><select id="sf_mat" class="matsel"><option value="cu">Kobber (Cu)</option><option value="al">Aluminium (Al)</option></select></div>
       <div><label for="sf_ins">Isolasjon</label><select id="sf_ins"><option value="pvc">PVC 70 °C</option><option value="pex">PEX 90 °C</option></select></div>
       <div><label for="sf_mm">Tverrsnitt (mm²)</label><select id="sf_mm"></select></div>
+      <div class="mmx hide" id="sf_mmxw"><label for="sf_mmx">Tilpasset tverrsnitt (mm²)</label><input id="sf_mmx" type="number" inputmode="decimal" step="0.01" min="0.1" value="150"></div>
     </div></div>
   <div class="card"><h2>Type kurs</h2>
     <div class="seg" id="sf_type"><button type="button" data-v="3" aria-pressed="false">Belysning (3 %)</button><button type="button" data-v="5" aria-pressed="true">Andre kurser (5 %)</button><button type="button" data-v="egen" aria-pressed="false">Egen grense</button></div>
@@ -290,6 +291,7 @@ details li{margin-bottom:6px}
       <div class="matw hide"><label for="ks_mat">Ledermateriale</label><select id="ks_mat" class="matsel"><option value="cu">Kobber (Cu)</option><option value="al">Aluminium (Al)</option></select></div>
       <div><label for="ks_ins">Isolasjon</label><select id="ks_ins"><option value="pvc">PVC</option><option value="pex">PEX</option></select></div>
       <div><label for="ks_mm">Tverrsnitt (mm²)</label><select id="ks_mm"></select></div>
+      <div class="mmx hide" id="ks_mmxw"><label for="ks_mmx">Tilpasset tverrsnitt (mm²)</label><input id="ks_mmx" type="number" inputmode="decimal" step="0.01" min="0.1" value="150"></div>
       <div><label for="ks_max">Ik maks (A)</label><input id="ks_max" type="number" inputmode="decimal" min="0" placeholder="valgfri"></div>
       <div><label for="ks_i2t">Vernets I²t (A²s)</label><input id="ks_i2t" type="number" inputmode="decimal" min="0" placeholder="fra datablad"></div>
     </div>
@@ -338,6 +340,7 @@ details li{margin-bottom:6px}
     <div class="grid">
       <div class="matw hide"><label for="kt_mat">Ledermateriale</label><select id="kt_mat" class="matsel"><option value="cu">Kobber (Cu)</option><option value="al">Aluminium (Al)</option></select></div>
       <div><label for="kt_mm">Tverrsnitt (mm²)</label><select id="kt_mm"></select></div>
+      <div class="mmx hide" id="kt_mmxw"><label for="kt_mmx">Tilpasset tverrsnitt (mm²)</label><input id="kt_mmx" type="number" inputmode="decimal" step="0.01" min="0.1" value="150"></div>
       <div><label for="kt_l">Kabellengde (m)</label><input id="kt_l" type="number" inputmode="decimal" step="0.5" min="0" value="25"></div>
       <div><label for="kt_t">Temperatur (°C)</label><input id="kt_t" type="number" inputmode="decimal" step="1" value="20"></div>
     </div>
@@ -356,6 +359,8 @@ details li{margin-bottom:6px}
     <p class="hint">Når denne er på, kan du velge Cu eller Al under «Kabel». Aluminium følger alltid de generelle kravene i 433.1 (bolig-kravet i 823.433.1 gjelder kobber 1,5–4 mm²).</p>
     <label class="tog" for="setU" style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><span style="font-size:16px;color:var(--ink)">Valgfri spenning i spenningsfall</span><input type="checkbox" id="setU"></label>
     <p class="hint">Gir valget «Valgfri spenning» under System i spenningsfall-kalkulatoren, f.eks. 400 V 1-fas, 690 V eller 24/48 V.</p>
+    <label class="tog" for="setS" style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><span style="font-size:16px;color:var(--ink)">Tilpasset tverrsnitt</span><input type="checkbox" id="setS"></label>
+    <p class="hint">Gir valget «Tilpasset» under Tverrsnitt i Spenningsfall, Kortslutning og Beregnet kontinuitet, så du kan skrive inn et hvilket som helst tverrsnitt (f.eks. 0,75, 150 eller 240 mm²). Krav 1 og 2 bruker fortsatt bare tabellverdiene.</p>
   </div>
   <div class="card"><h2>Lagre som app</h2>
     <button type="button" class="reset" id="appBtn" aria-expanded="false" aria-controls="appGuide" style="width:100%">Hvordan lagre som app</button>
@@ -523,15 +528,23 @@ const KT={pvc:1.2,pex:1.28};
 const KK={cu:{pvc:115,pex:143},al:{pvc:76,pex:94}};
 const XM=0.08e-3;
 const num=id=>parseFloat($(id).value);
-function fillSel(sel,mat,keep,def){const list=SZ[mat];const cur=parseFloat($(sel).value)||keep||def;const v=(mat==='al'&&cur<16)?16:list.includes(cur)?cur:def;$(sel).innerHTML=list.map(x=>`<option value="${x}"${x===v?' selected':''}>${String(x).replace('.',',')}</option>`).join('')}
+const MMSEL=['sf_mm','ks_mm','kt_mm'];
+function fillSel(sel,mat,keep,def){const list=SZ[mat];const wasEgen=$(sel).value==='egen';const cur=parseFloat($(sel).value)||keep||def;const v=(mat==='al'&&cur<16)?16:list.includes(cur)?cur:def;
+  const sOn=MMSEL.includes(sel)&&$('setS')&&$('setS').checked;
+  $(sel).innerHTML=list.map(x=>`<option value="${x}"${x===v&&!(wasEgen&&sOn)?' selected':''}>${String(x).replace('.',',')}</option>`).join('')+(sOn?`<option value="egen"${wasEgen?' selected':''}>Tilpasset …</option>`:'');
+  syncMm(sel)}
+function syncMm(sel){const k=sel.split('_')[0],w=$(k+'_mmxw');if(w)w.classList.toggle('hide',$(sel).value!=='egen')}
+function mmOf(k){return $(k+'_mm').value==='egen'?num(k+'_mmx'):parseFloat($(k+'_mm').value)}
+const RHO={cu:0.0185,al:0.0303};
+function r20(mat,mm){return R20[mat][mm]??RHO[mat]/mm*1000}
 function applyAl(){const on=$('setAl').checked;document.querySelectorAll('.matw').forEach(e=>e.classList.toggle('hide',!on));document.querySelectorAll('.matsel').forEach(e=>{if(!on&&e.value!=='cu'){e.value='cu';e.dispatchEvent(new Event('change'))}})}
 function verdict(id,ok,txt,sub){$(id).className='verdict'+(ok==null?'':ok?' ok':' bad');$(id).innerHTML=`<b>${txt}</b><span>${sub||''}</span>`}
 function rows(id,r){$(id).innerHTML=r.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}
 function warnOut(id,w){$(id).innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('')}
-const F2x=0;const F2=['sf_u','sf_ph','sf_sys','sf_ib','sf_l','sf_cos','sf_mat','sf_ins','sf_mm','sf_pre','sf_lim','ks_min','ks_kor','ks_max','ks_mat','ks_ins','ks_mm','ks_dev','ks_in','ks_ia','ks_t','ks_i2t','cc_a','cc_len','cc_p','cc_wm2','cc_wm','cc_min','cc_maxc','cc_maxw'];
+const F2x=0;const F2=['sf_mmx','ks_mmx','sf_u','sf_ph','sf_sys','sf_ib','sf_l','sf_cos','sf_mat','sf_ins','sf_mm','sf_pre','sf_lim','ks_min','ks_kor','ks_max','ks_mat','ks_ins','ks_mm','ks_dev','ks_in','ks_ia','ks_t','ks_i2t','cc_a','cc_len','cc_p','cc_wm2','cc_wm','cc_min','cc_maxc','cc_maxw'];
 let ccMode='kabel',sfType='5';
-function save2(){try{const o={ccMode,ksSys,sfType,setU:$('setU').checked,stikk:$('ks_stikk').checked};F2.forEach(k=>o[k]=$(k).value);localStorage.setItem('elk-faner',JSON.stringify(o))}catch(e){}}
-function load2(){try{const o=JSON.parse(localStorage.getItem('elk-faner')||'null');if(!o)return;$('setU').checked=!!o.setU;if(o.setU){$('sf_egenopt').hidden=false;$('sf_egenopt').disabled=false}['sf_mat','ks_mat'].forEach(k=>{if(o[k])$(k).value=o[k]});fillAll();F2.forEach(k=>{if(o[k]!=null&&$(k))$(k).value=o[k]});$('ks_stikk').checked=!!o.stikk;if(o.ccMode)ccMode=o.ccMode;if(o.ksSys)ksSys=o.ksSys;if(o.sfType)sfType=o.sfType}catch(e){}}
+function save2(){try{const o={ccMode,ksSys,sfType,setU:$('setU').checked,setS:$('setS').checked,stikk:$('ks_stikk').checked};F2.forEach(k=>o[k]=$(k).value);localStorage.setItem('elk-faner',JSON.stringify(o))}catch(e){}}
+function load2(){try{const o=JSON.parse(localStorage.getItem('elk-faner')||'null');if(!o)return;$('setU').checked=!!o.setU;$('setS').checked=!!o.setS;if(o.setU){$('sf_egenopt').hidden=false;$('sf_egenopt').disabled=false}['sf_mat','ks_mat'].forEach(k=>{if(o[k])$(k).value=o[k]});fillAll();F2.forEach(k=>{if(o[k]!=null&&$(k))$(k).value=o[k]});$('ks_stikk').checked=!!o.stikk;if(o.ccMode)ccMode=o.ccMode;if(o.ksSys)ksSys=o.ksSys;if(o.sfType)sfType=o.sfType}catch(e){}}
 function fillAll(){fillSel('sf_mm',$('sf_mat').value,0,2.5);fillSel('ks_mm',$('ks_mat').value,0,2.5)}
 
 /* ---- spenningsfall ---- */
@@ -540,16 +553,16 @@ function calcSF(){
   if(!uOn&&$('sf_sys').value==='egen')$('sf_sys').value='1-230';
   const egen=$('sf_sys').value==='egen';document.querySelectorAll('.sfu').forEach(e=>e.classList.toggle('hide',!egen));
   const [ph,U]=egen?[+$('sf_ph').value,num('sf_u')]:$('sf_sys').value.split('-').map(Number);
-  const I=num('sf_ib'),L=num('sf_l'),c=Math.min(1,num('sf_cos')),mat=$('sf_mat').value,ins=$('sf_ins').value,mm=parseFloat($('sf_mm').value);
+  syncMm('sf_mm');const I=num('sf_ib'),L=num('sf_l'),c=Math.min(1,num('sf_cos')),mat=$('sf_mat').value,ins=$('sf_ins').value,mm=mmOf('sf');
   const pre=num('sf_pre')||0,lim=sfType==='egen'?num('sf_lim'):+sfType;
   $('sf_type').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===sfType));$('sf_limw').classList.toggle('hide',sfType!=='egen');
   const s=Math.sqrt(Math.max(0,1-c*c));
-  const R=R20[mat][mm]/1000*KT[ins];
+  const R=r20(mat,mm)/1000*KT[ins];
   const b=ph===1?2:Math.sqrt(3);
   const per=b*I*(R*c+XM*s);
   const dU=per*L, pct=dU/U*100, tot=pct+pre;
   const w=[];
-  if(![I,L,c,lim,U].every(Number.isFinite)||I<0||L<0||U<=0){verdict('sf_v',null,'–','Sjekk inndata');rows('sf_calc',[]);warnOut('sf_warn',[]);return}
+  if(![I,L,c,lim,U,mm].every(Number.isFinite)||I<0||L<0||U<=0||mm<=0){verdict('sf_v',null,'–','Sjekk inndata');rows('sf_calc',[]);warnOut('sf_warn',[]);return}
   const ok=tot<=lim+1e-9;
   const Lmax=per>0?((lim-pre)/100*U)/per:Infinity;
   verdict('sf_v',ok,ok?'OK':'IKKE OK',`${ph===1?'1-fas':'3-fas'} ${f(U,0)} V · totalt ${f(tot,2)} % av maks ${f(lim,1)} %${sfType==='3'?' (belysning)':sfType==='5'?' (andre kurser)':''} · ${String(mm).replace('.',',')} mm² ${mat==='al'?'Al':'Cu'}`);
@@ -565,8 +578,8 @@ function calcKS(){
   $('ks_minl').textContent=ksSys==='it'?'Målt Ik2p min på kursen (A)':'Målt Ik1p min på kursen (A)';
   const mat=$('ks_mat').value,ins=$('ks_ins').value,dev=$('ks_dev').value;
   document.querySelectorAll('.ksia').forEach(e=>e.classList.toggle('hide',dev!=='ia'));
-  const meas=num('ks_min'),kor=parseFloat($('ks_kor').value),Ikmax=num('ks_max'),mm=parseFloat($('ks_mm').value),In=num('ks_in');
-  if(![meas,In].every(Number.isFinite)||meas<=0||In<=0){verdict('ks_v',null,'–','Legg inn målt Ik og vern');warnOut('ks_warn',[]);return}
+  const meas=num('ks_min'),kor=parseFloat($('ks_kor').value),Ikmax=num('ks_max'),mm=mmOf('ks'),In=num('ks_in');
+  syncMm('ks_mm');if(![meas,In,mm].every(Number.isFinite)||meas<=0||In<=0||mm<=0){verdict('ks_v',null,'–','Legg inn målt Ik og vern');warnOut('ks_warn',[]);return}
   const Ik=meas/kor,marg=$('ks_stikk').checked?1.2:1;
   const Ia=(dev==='ia'?num('ks_ia'):(+dev)*In)*marg, tTrip=dev==='ia'?num('ks_t'):0.1;
   const k=KK[mat][ins],k2s2=k*k*mm*mm;
@@ -621,6 +634,7 @@ $('ks_seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 $('cc_mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ccMode=b.dataset.v;calcCC()}});
 $('setAl').addEventListener('change',()=>{applyAl();calcSF();calcKS()});
 $('setU').addEventListener('change',()=>{calcSF();save2()});
+$('setS').addEventListener('change',()=>{MMSEL.forEach(id=>{const k=id.split('_')[0];fillSel(id,$(k+'_mat').value,0,2.5)});calcSF();calcKS();if(typeof calcKT==='function')calcKT();save2()});
 function hent(pfx){const K=window.KRAV;if(!K)return;$(pfx+'_mat').value=K.mat;fillSel(pfx+'_mm',K.mat,0,2.5);$(pfx+'_mm').value=String(K.mm);$(pfx+'_ins').value=K.ins;
   if(pfx==='sf'){if(Number.isFinite(K.IB))$('sf_ib').value=+K.IB.toFixed(2);$('sf_sys').value=$('sys').value;calcSF()}
   else{$('ks_in').value=K.In;calcKS()}}
@@ -629,14 +643,14 @@ fillAll();load2();applyAl();calcSF();calcKS();calcCC();
 
 /* ---- beregnet kontinuitet ---- */
 const ALPHA={cu:0.00393,al:0.00403};
-const F3=['kt_mat','kt_mm','kt_l','kt_t'];
+const F3=['kt_mmx','kt_mat','kt_mm','kt_l','kt_t'];
 function calcKT(){
-  const mat=$('kt_mat').value,mm=parseFloat($('kt_mm').value),L=num('kt_l'),T=num('kt_t');
+  const mat=$('kt_mat').value,mm=mmOf('kt'),L=num('kt_l'),T=num('kt_t');
   $('kt_hint').textContent=mat==='al'?'Aluminiumsleder.':'Kobberleder. Aluminium kan slås på under Innstillinger.';
-  if(![L,T].every(Number.isFinite)||L<0){verdict('kt_v',null,'–','Sjekk inndata');rows('kt_calc',[]);return}
-  const kf=1+ALPHA[mat]*(T-20),r=R20[mat][mm]/1000*L*kf;
+  syncMm('kt_mm');if(![L,T,mm].every(Number.isFinite)||L<0||mm<=0){verdict('kt_v',null,'–','Sjekk inndata');rows('kt_calc',[]);return}
+  const kf=1+ALPHA[mat]*(T-20),r=r20(mat,mm)/1000*L*kf;
   verdict('kt_v',null,`${f(r,3)} Ω`,`Beregnet kontinuitet · ${String(mm).replace('.',',')} mm² ${mat==='al'?'Al':'Cu'} · ${f(L,1)} m · ${f(T,0)} °C`);
-  rows('kt_calc',[['Én leder',f(r,3)+' Ω'],['To ledere i serie (f.eks. fase + PE)',f(2*r,3)+' Ω'],['Per meter',f(r/L*1000,2)+' mΩ/m'],['R20 (tabell)',f(R20[mat][mm],3)+' Ω/km'],['Temperaturfaktor',f(kf,3)]]);
+  rows('kt_calc',[['Én leder',f(r,3)+' Ω'],['To ledere i serie (f.eks. fase + PE)',f(2*r,3)+' Ω'],['Per meter',f(r/L*1000,2)+' mΩ/m'],[R20[mat][mm]?'R20 (tabell)':'R20 (ρ/S, beregnet)',f(r20(mat,mm),3)+' Ω/km'],['Temperaturfaktor',f(kf,3)]]);
   try{const o={};F3.forEach(k=>o[k]=$(k).value);localStorage.setItem('elk-kont',JSON.stringify(o))}catch(e){}}
 function fillKT(){fillSel('kt_mm',$('kt_mat').value,0,2.5)}
 fillKT();
@@ -672,7 +686,14 @@ $('appInstall').addEventListener('click',async()=>{if(!deferred)return;deferred.
 window.addEventListener('appinstalled',()=>{$('appState').textContent='✓ Appen er installert.';$('appInstall').classList.add('hide')});
 $('appBtn').addEventListener('click',()=>{const open=$('appGuide').classList.toggle('hide')===false;$('appBtn').setAttribute('aria-expanded',open);$('appBtn').textContent=open?'Skjul veiledning':'Hvordan lagre som app'});
 }
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){try{
+  const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtrl||reloaded)return;reloaded=true;location.reload()});
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    const chk=()=>{if(navigator.onLine)reg.update().catch(()=>{})};
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+    window.addEventListener('focus',chk);setInterval(chk,30*60*1000);
+  }).catch(()=>{})}catch(e){}}
 }
 </script>
 <script data-goatcounter="https://elektrokontroll.goatcounter.com/count" async src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
