@@ -233,7 +233,9 @@ details li{margin-bottom:6px}
   <div class="card"><h2>Kurs</h2>
     <button type="button" class="reset" id="sf_hent" style="margin-bottom:12px">Hent verdier fra fanen Krav 1 og Krav 2</button>
     <div class="grid">
-      <div class="wide"><label for="sf_sys">System</label><select id="sf_sys"><option value="1-230">1-fas 230 V</option><option value="3-230">3-fas 230 V (IT)</option><option value="3-400">3-fas 400 V (TN)</option></select></div>
+      <div class="wide"><label for="sf_sys">System</label><select id="sf_sys"><option value="1-230">1-fas 230 V</option><option value="3-230">3-fas 230 V (IT)</option><option value="3-400">3-fas 400 V (TN)</option><option value="egen" id="sf_egenopt" hidden disabled>Valgfri spenning</option></select></div>
+      <div class="sfu hide"><label for="sf_u">Spenning U (V)</label><input id="sf_u" type="number" inputmode="decimal" step="1" min="1" value="400"></div>
+      <div class="sfu hide"><label for="sf_ph">Fase</label><select id="sf_ph"><option value="1">1-fas</option><option value="3">3-fas</option></select></div>
       <div><label for="sf_ib">Strøm I<sub>B</sub> (A)</label><input id="sf_ib" type="number" inputmode="decimal" step="0.1" min="0" value="10"></div>
       <div><label for="sf_l">Kabellengde (m)</label><input id="sf_l" type="number" inputmode="decimal" step="1" min="0" value="25"></div>
       <div><label for="sf_cos">cos φ</label><input id="sf_cos" type="number" inputmode="decimal" step="0.01" min="0.1" max="1" value="1"></div>
@@ -352,6 +354,8 @@ details li{margin-bottom:6px}
   <div class="card"><h2>Innstillinger</h2>
     <label class="tog" for="setAl"><span style="font-size:16px;color:var(--ink)">Vis aluminiumsledere</span><input type="checkbox" id="setAl"></label>
     <p class="hint">Når denne er på, kan du velge Cu eller Al under «Kabel». Aluminium følger alltid de generelle kravene i 433.1 (bolig-kravet i 823.433.1 gjelder kobber 1,5–4 mm²).</p>
+    <label class="tog" for="setU" style="border-top:1px solid var(--line);padding-top:10px;margin-top:6px"><span style="font-size:16px;color:var(--ink)">Valgfri spenning i spenningsfall</span><input type="checkbox" id="setU"></label>
+    <p class="hint">Gir valget «Valgfri spenning» under System i spenningsfall-kalkulatoren, f.eks. 400 V 1-fas, 690 V eller 24/48 V.</p>
   </div>
   <div class="card"><h2>Lagre som app</h2>
     <button type="button" class="reset" id="appBtn" aria-expanded="false" aria-controls="appGuide" style="width:100%">Hvordan lagre som app</button>
@@ -524,15 +528,18 @@ function applyAl(){const on=$('setAl').checked;document.querySelectorAll('.matw'
 function verdict(id,ok,txt,sub){$(id).className='verdict'+(ok==null?'':ok?' ok':' bad');$(id).innerHTML=`<b>${txt}</b><span>${sub||''}</span>`}
 function rows(id,r){$(id).innerHTML=r.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}
 function warnOut(id,w){$(id).innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('')}
-const F2x=0;const F2=['sf_sys','sf_ib','sf_l','sf_cos','sf_mat','sf_ins','sf_mm','sf_pre','sf_lim','ks_min','ks_kor','ks_max','ks_mat','ks_ins','ks_mm','ks_dev','ks_in','ks_ia','ks_t','ks_i2t','cc_a','cc_len','cc_p','cc_wm2','cc_wm','cc_min','cc_maxc','cc_maxw'];
+const F2x=0;const F2=['sf_u','sf_ph','sf_sys','sf_ib','sf_l','sf_cos','sf_mat','sf_ins','sf_mm','sf_pre','sf_lim','ks_min','ks_kor','ks_max','ks_mat','ks_ins','ks_mm','ks_dev','ks_in','ks_ia','ks_t','ks_i2t','cc_a','cc_len','cc_p','cc_wm2','cc_wm','cc_min','cc_maxc','cc_maxw'];
 let ccMode='kabel',sfType='5';
-function save2(){try{const o={ccMode,ksSys,sfType,stikk:$('ks_stikk').checked};F2.forEach(k=>o[k]=$(k).value);localStorage.setItem('elk-faner',JSON.stringify(o))}catch(e){}}
-function load2(){try{const o=JSON.parse(localStorage.getItem('elk-faner')||'null');if(!o)return;['sf_mat','ks_mat'].forEach(k=>{if(o[k])$(k).value=o[k]});fillAll();F2.forEach(k=>{if(o[k]!=null&&$(k))$(k).value=o[k]});$('ks_stikk').checked=!!o.stikk;if(o.ccMode)ccMode=o.ccMode;if(o.ksSys)ksSys=o.ksSys;if(o.sfType)sfType=o.sfType}catch(e){}}
+function save2(){try{const o={ccMode,ksSys,sfType,setU:$('setU').checked,stikk:$('ks_stikk').checked};F2.forEach(k=>o[k]=$(k).value);localStorage.setItem('elk-faner',JSON.stringify(o))}catch(e){}}
+function load2(){try{const o=JSON.parse(localStorage.getItem('elk-faner')||'null');if(!o)return;$('setU').checked=!!o.setU;if(o.setU){$('sf_egenopt').hidden=false;$('sf_egenopt').disabled=false}['sf_mat','ks_mat'].forEach(k=>{if(o[k])$(k).value=o[k]});fillAll();F2.forEach(k=>{if(o[k]!=null&&$(k))$(k).value=o[k]});$('ks_stikk').checked=!!o.stikk;if(o.ccMode)ccMode=o.ccMode;if(o.ksSys)ksSys=o.ksSys;if(o.sfType)sfType=o.sfType}catch(e){}}
 function fillAll(){fillSel('sf_mm',$('sf_mat').value,0,2.5);fillSel('ks_mm',$('ks_mat').value,0,2.5)}
 
 /* ---- spenningsfall ---- */
 function calcSF(){
-  const [ph,U]=$('sf_sys').value.split('-').map(Number);
+  const uOn=$('setU').checked;$('sf_egenopt').hidden=!uOn;$('sf_egenopt').disabled=!uOn;
+  if(!uOn&&$('sf_sys').value==='egen')$('sf_sys').value='1-230';
+  const egen=$('sf_sys').value==='egen';document.querySelectorAll('.sfu').forEach(e=>e.classList.toggle('hide',!egen));
+  const [ph,U]=egen?[+$('sf_ph').value,num('sf_u')]:$('sf_sys').value.split('-').map(Number);
   const I=num('sf_ib'),L=num('sf_l'),c=Math.min(1,num('sf_cos')),mat=$('sf_mat').value,ins=$('sf_ins').value,mm=parseFloat($('sf_mm').value);
   const pre=num('sf_pre')||0,lim=sfType==='egen'?num('sf_lim'):+sfType;
   $('sf_type').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===sfType));$('sf_limw').classList.toggle('hide',sfType!=='egen');
@@ -542,10 +549,10 @@ function calcSF(){
   const per=b*I*(R*c+XM*s);
   const dU=per*L, pct=dU/U*100, tot=pct+pre;
   const w=[];
-  if(![I,L,c,lim].every(Number.isFinite)||I<0||L<0){verdict('sf_v',null,'–','Sjekk inndata');rows('sf_calc',[]);warnOut('sf_warn',[]);return}
+  if(![I,L,c,lim,U].every(Number.isFinite)||I<0||L<0||U<=0){verdict('sf_v',null,'–','Sjekk inndata');rows('sf_calc',[]);warnOut('sf_warn',[]);return}
   const ok=tot<=lim+1e-9;
   const Lmax=per>0?((lim-pre)/100*U)/per:Infinity;
-  verdict('sf_v',ok,ok?'OK':'IKKE OK',`Totalt ${f(tot,2)} % av maks ${f(lim,1)} %${sfType==='3'?' (belysning)':sfType==='5'?' (andre kurser)':''} · ${String(mm).replace('.',',')} mm² ${mat==='al'?'Al':'Cu'}`);
+  verdict('sf_v',ok,ok?'OK':'IKKE OK',`${ph===1?'1-fas':'3-fas'} ${f(U,0)} V · totalt ${f(tot,2)} % av maks ${f(lim,1)} %${sfType==='3'?' (belysning)':sfType==='5'?' (andre kurser)':''} · ${String(mm).replace('.',',')} mm² ${mat==='al'?'Al':'Cu'}`);
   if(pre>=lim)w.push('Spenningsfallet før kursen er allerede på eller over grensen.');
   if(!ok&&Lmax>0)w.push(`Kursen kan maks være ${f(Lmax,0)} m med dette tverrsnittet, eller velg større tverrsnitt.`);
   rows('sf_calc',[['ΔU i kursen',f(dU,2)+' V'],['Spenningsfall i kursen',f(pct,2)+' %'],['Før kursen',f(pre,2)+' %'],['Totalt',f(tot,2)+' %'],['Maks lengde for grensen',Number.isFinite(Lmax)&&Lmax>0?f(Lmax,0)+' m':'–'],['R per leder (driftstemp.)',f(R*1000,3)+' mΩ/m'],['X per leder',f(XM*1000,2)+' mΩ/m']]);
@@ -613,6 +620,7 @@ $('sf_type').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('ks_seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ksSys=b.dataset.v;calcKS()}});
 $('cc_mode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ccMode=b.dataset.v;calcCC()}});
 $('setAl').addEventListener('change',()=>{applyAl();calcSF();calcKS()});
+$('setU').addEventListener('change',()=>{calcSF();save2()});
 function hent(pfx){const K=window.KRAV;if(!K)return;$(pfx+'_mat').value=K.mat;fillSel(pfx+'_mm',K.mat,0,2.5);$(pfx+'_mm').value=String(K.mm);$(pfx+'_ins').value=K.ins;
   if(pfx==='sf'){if(Number.isFinite(K.IB))$('sf_ib').value=+K.IB.toFixed(2);$('sf_sys').value=$('sys').value;calcSF()}
   else{$('ks_in').value=K.In;calcKS()}}
