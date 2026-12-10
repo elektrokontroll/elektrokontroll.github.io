@@ -44,13 +44,13 @@ input:focus,select:focus,button:focus-visible{outline:3px solid #4a90d9;outline-
 .hide{display:none!important}
 /* resultat */
 .verdict{border-radius:14px;padding:18px;color:#fff;background:#3b4248;margin-bottom:12px}
-.verdict.ok{background:var(--ok)}.verdict.bad{background:var(--red)}
+.verdict.ok{background:var(--ok)}.verdict.bad{background:var(--red)}.verdict.chk{background:#f0b400;color:#111}
 .verdict b{display:block;font-size:clamp(34px,7vw,48px);line-height:1.05}
 .verdict span{font-size:15px;opacity:.95}
 .lamp{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
 .lamp:first-child{border-top:0}
 .dot{flex:none;width:22px;height:22px;border-radius:50%;margin-top:3px;background:#888;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
-.dot.ok{background:var(--ok)}.dot.bad{background:var(--red)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--red)}.dot.chk{background:#f0b400}
 .lamp h3{margin:0;font-size:16px}
 .lamp p{margin:2px 0 0;font-size:15px;font-variant-numeric:tabular-nums}
 .meter{margin-top:8px}
@@ -299,7 +299,7 @@ details li{margin-bottom:6px}
       <div><label for="ks_max">Ik maks (A)</label><input id="ks_max" type="number" inputmode="decimal" min="0" placeholder="valgfri"></div>
       <div><label for="ks_i2t">Vernets I²t (A²s)</label><input id="ks_i2t" type="number" inputmode="decimal" min="0" placeholder="fra datablad"></div>
     </div>
-    <p class="hint">Kabelens tåleevne: t ≤ k²S²/I² (k: Cu/PVC 115, Cu/PEX 143, Al/PVC 76, Al/PEX 94). Vernets I²t ved Ik maks skal være ≤ k²S².</p>
+    <p class="hint">Kabelens tåleevne: t ≤ k²S²/I² (k: Cu/PVC 115, Cu/PEX 143, Al/PVC 76, Al/PEX 94). Vernets I²t ved Ik maks skal være ≤ k²S². Når vernet løser ut momentant (under 0,1 s), gjelder ikke tidsformelen – da skal vernets I²t fra datablad være ≤ k²S².</p>
   </details></div>
 </section>
 <section class="res">
@@ -545,7 +545,7 @@ function mmOf(k){return $(k+'_mm').value==='egen'?num(k+'_mmx'):parseFloat($(k+'
 const RHO={cu:0.0185,al:0.0303};
 function r20(mat,mm){return R20[mat][mm]??RHO[mat]/mm*1000}
 function applyAl(){const on=$('setAl').checked;document.querySelectorAll('.matw').forEach(e=>e.classList.toggle('hide',!on));document.querySelectorAll('.matsel').forEach(e=>{if(!on&&e.value!=='cu'){e.value='cu';e.dispatchEvent(new Event('change'))}})}
-function verdict(id,ok,txt,sub){$(id).className='verdict'+(ok==null?'':ok?' ok':' bad');$(id).innerHTML=`<b>${txt}</b><span>${sub||''}</span>`}
+function verdict(id,ok,txt,sub){$(id).className='verdict'+(ok==null?'':ok==='chk'?' chk':ok?' ok':' bad');$(id).innerHTML=`<b>${txt}</b><span>${sub||''}</span>`}
 function rows(id,r){$(id).innerHTML=r.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}
 function warnOut(id,w){$(id).innerHTML=w.map(x=>`<div class="warn">${x}</div>`).join('')}
 const F2x=0;const F2=['sf_mmx','ks_mmx','sf_u','sf_ph','sf_sys','sf_ib','sf_l','sf_cos','sf_mat','sf_ins','sf_mm','sf_pre','sf_lim','ks_min','ks_kor','ks_max','ks_mat','ks_ins','ks_mm','ks_dev','ks_in','ks_ia','ks_t','ks_i2t','cc_a','cc_len','cc_p','cc_wm2','cc_wm','cc_min','cc_maxc','cc_maxw'];
@@ -590,17 +590,25 @@ function calcKS(){
   const Ik=meas/kor,marg=$('ks_stikk').checked?1.2:1;
   const Ia=(dev==='ia'?num('ks_ia'):(+dev)*In)*marg, tTrip=dev==='ia'?num('ks_t'):0.1;
   const k=KK[mat][ins],k2s2=k*k*mm*mm;
-  const ok1=Ik>=Ia,tAllow=k2s2/(Ik*Ik),ok2=tAllow>=tTrip;
+  const ok1=Ik>=Ia,tAllow=k2s2/(Ik*Ik),ok2t=tAllow>=tTrip;
   const i2t=num('ks_i2t');const ok3=Number.isFinite(i2t)&&i2t>0?i2t<=k2s2:null;
-  const set=(d,g)=>{$(d).className='dot '+(g==null?'':g?'ok':'bad')};
-  set('ks_d1',ok1);set('ks_d2',ok2);set('ks_d3',ok3);$('ks_l3').classList.toggle('hide',ok3==null);
+  const set=(d,g)=>{$(d).className='dot '+(g==null?'':g==='chk'?'chk':g?'ok':'bad')};
+  const kab=`${String(mm).replace('.',',')} mm² ${mat==='al'?'Al':'Cu'}/${ins.toUpperCase()}`;
+  // Ved momentan utløsning (≤ 0,1 s) gjelder ikke t = k²S²/I² – da brukes vernets I²t (NEK 400-4-43, 434.5.2)
+  let ok2,t2,useI2t=false;
+  if(ok2t){ok2=true;t2=`${kab} tåler ${f(tAllow,2)} s ≥ utløsetid ${f(tTrip,1)} s`}
+  else if(ok1&&tTrip<=0.1){
+    if(ok3!=null){ok2=ok3;useI2t=true;t2=`Utløser under 0,1 s – vernets I²t ${f(i2t,0)} ${ok3?'≤':'>'} k²S² ${f(k2s2,0)} A²s`}
+    else{ok2='chk';t2=`Utløser under 0,1 s – kontroller vernets I²t i datablad. Må være ≤ ${f(k2s2,0)} A²s (${kab})`}}
+  else{ok2=false;t2=`${kab} tåler ${f(tAllow,2)} s < utløsetid ${f(tTrip,1)} s`}
+  set('ks_d1',ok1);set('ks_d2',ok2);set('ks_d3',ok3);$('ks_l3').classList.toggle('hide',ok3==null||useI2t);
   $('ks_k1t').textContent='Utkobling '+(ok1?'OK':'IKKE OK');
   $('ks_k1').textContent=`Ik ${f(Ik,0)} A ${ok1?'≥':'<'} Ia ${f(Ia,0)} A (${f(Ik/Ia,1)} ×)`;
-  $('ks_k2t').textContent='Kabelens tåleevne '+(ok2?'OK':'IKKE OK');
-  $('ks_k2').textContent=`${String(mm).replace('.',',')} mm² ${mat==='al'?'Al':'Cu'}/${ins.toUpperCase()} tåler ${f(tAllow,2)} s ${ok2?'≥':'<'} utløsetid ${f(tTrip,1)} s`;
+  $('ks_k2t').textContent='Kabelens tåleevne '+(ok2==='chk'?'– kontroller I²t':ok2?'OK':'IKKE OK');
+  $('ks_k2').textContent=t2;
   if(ok3!=null){$('ks_k3t').textContent='Tåleevne ved Ik maks '+(ok3?'OK':'IKKE OK');$('ks_k3').textContent=`I²t ${f(i2t,0)} ${ok3?'≤':'>'} k²S² ${f(k2s2,0)} A²s`}
-  const all=ok1&&ok2&&ok3!==false;
-  verdict('ks_v',all,all?'OK':'IKKE OK',`Vernet kobler ${ok1?'ut':'IKKE ut'} ved ${f(Ik,0)} A · Ia ${f(Ia,0)} A`);
+  const bad=!ok1||ok2===false||ok3===false,chk=!bad&&ok2==='chk';
+  verdict('ks_v',bad?false:chk?'chk':true,bad?'IKKE OK':chk?'KONTROLLER':'OK',chk?`Vernet kobler ut ved ${f(Ik,0)} A · sjekk vernets I²t (≤ ${f(k2s2,0)} A²s)`:`Vernet kobler ${ok1?'ut':'IKKE ut'} ved ${f(Ik,0)} A · Ia ${f(Ia,0)} A`);
   const w=[];
   if(!ok1&&dev!=='ia'){const mx=INSTD.filter(v=>Ik>=(+dev)*v*marg).pop();w.push(`Største vern som kobler ut: ${mx?mx+' A':'ingen standardstørrelse'} med denne karakteristikken. Ellers: B-karakteristikk, større tverrsnitt eller kortere kurs.`)}
   if(!ok1&&dev==='ia')w.push('For lav kortslutningsstrøm for valgt vern.');
