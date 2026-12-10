@@ -719,26 +719,22 @@ $('appBtn').addEventListener('click',()=>{const open=$('appGuide').classList.tog
 const vis=e=>!!(e&&e.offsetParent!==null);
 const clean=t=>(t||'').replace(/\s+/g,' ').trim();
 function labelFor(p,el){const l=p.querySelector(`label[for="${el.id}"]`);return clean(l?l.textContent:el.id)}
+const KEY={spenningsfall:{inp:['sf_ib','sf_l'],rows:['Spenningsfall i kursen']},
+  varmekabel:{inp:['cc_a','cc_len'],rows:['Effekt per m²']},
+  kontinuitet:{inp:[],rows:['To ledere i serie (f.eks. fase + PE)']}};
 function panelText(k){
-  const p=document.querySelector(`[data-panel="${k}"]`);const name=clean(document.querySelector(`#tabs [data-tab="${k}"] .mt`)?.textContent);
-  const L=[`ELEKTROKONTROLL – ${name}`,new Date().toLocaleString('no-NO',{dateStyle:'short',timeStyle:'short'}),''];
-  L.push('INNDATA');
-  p.querySelectorAll('.form input, .form select, .form .seg').forEach(el=>{
-    if(!vis(el))return;
-    if(el.classList.contains('seg')){const b=el.querySelector('button[aria-pressed=true]');const h=clean(el.closest('.card')?.querySelector('h2')?.textContent);if(b)L.push(`- ${h}: ${clean(b.textContent)}`);return}
-    if(el.type==='checkbox'){L.push(`- ${labelFor(p,el)}: ${el.checked?'Ja':'Nei'}`);return}
-    let v=el.tagName==='SELECT'?clean(el.options[el.selectedIndex]?.text):clean(el.value);
-    if(v==='')return;L.push(`- ${labelFor(p,el)}: ${v}`)});
-  L.push('','RESULTAT');
-  const r=p.querySelector('.res');
-  const v=r.querySelector('.verdict');if(v){const b=clean(v.querySelector('b')?.textContent),sp=clean(v.querySelector('span')?.textContent);L.push(`${b}${sp?' – '+sp:''}`)}
-  r.querySelectorAll('.lamp').forEach(l=>{if(!vis(l))return;L.push(`- ${clean(l.querySelector('h3')?.textContent)}: ${clean(l.querySelector('p')?.textContent)}`)});
-  r.querySelectorAll('.sug').forEach(x=>{const t=clean(x.textContent);if(t&&vis(x))L.push(t)});
-  const rows=[...r.querySelectorAll('tbody tr')].filter(vis);
-  if(rows.length){L.push('','MELLOMREGNING');rows.forEach(tr=>{const c=tr.querySelectorAll('td');L.push(`- ${clean(c[0]?.textContent)}: ${clean(c[1]?.textContent)}`)})}
-  const w=[...r.querySelectorAll('.warn')].filter(vis).map(x=>clean(x.textContent));
-  if(w.length){L.push('','MERKNADER');w.forEach(x=>L.push('- '+x))}
-  L.push('','Beregnet med Elektrokontroll – elektrokontroll.github.io','Hjelpeverktøy – kontroller mot NEK 400 og produsentens datablad.');
+  const p=document.querySelector(`[data-panel="${k}"]`),r=p.querySelector('.res');
+  const name=clean(document.querySelector(`#tabs [data-tab="${k}"] .mt`)?.textContent);
+  const v=r.querySelector('.verdict'),vb=clean(v?.querySelector('b')?.textContent),vs=clean(v?.querySelector('span')?.textContent);
+  const L=[`${name}: ${vb}`];let sub=vs.replace(/^Beregnet kontinuitet · /,'').replace('Bolig, NEK 400-8-823 (823.433.1)','Bolig (823.433.1)').replace('NEK 400-4-43 (433.1)','Generelt (433.1)');if(sub&&!/^Legg inn/.test(sub))L.push(sub);
+  const kk=KEY[k]||{inp:[],rows:[]};
+  const ins=kk.inp.map(id=>{const el=$(id);return el&&vis(el)&&el.value!==''?`${labelFor(p,el).replace(/\s*\(([^)]*)\)$/,'')} ${clean(el.value)} ${(labelFor(p,el).match(/\(([^)]*)\)$/)||[,''])[1]}`.trim():null}).filter(Boolean);
+  if(ins.length)L.push(ins.join(' · '));
+  r.querySelectorAll('.lamp').forEach(l=>{if(vis(l))L.push(`${clean(l.querySelector('h3')?.textContent)}: ${clean(l.querySelector('p')?.textContent).replace(/\s*\(maks for [^)]*\)$/,'')}`)});
+  const rows=[...r.querySelectorAll('tbody tr')].filter(vis).map(tr=>[...tr.querySelectorAll('td')].map(td=>clean(td.textContent))).filter(c=>kk.rows.includes(c[0]));
+  if(rows.length)L.push(rows.map(c=>`${c[0]} ${c[1]}`).join(' · '));
+  if(vb&&vb!=='OK'&&!/^CC|Ω$/.test(vb)){const w=[...r.querySelectorAll('.warn')].filter(vis).map(x=>clean(x.textContent));if(w[0])L.push('Merk: '+w[0])}
+  L.push(`– Elektrokontroll ${new Date().toLocaleDateString('no-NO')}`);
   return L.join('\n')}
 async function copyText(t){
   try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);return true}}catch(e){}
