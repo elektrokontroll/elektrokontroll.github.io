@@ -101,6 +101,8 @@ details li{margin-bottom:6px}
  .dfoot{margin:0;border:0;padding:0}
  .mi.set{gap:6px}.mi.set svg{width:18px;height:18px}
 }
+.copycard{padding:12px}.copybtn{width:100%;font-weight:600}.copybtn.done{background:var(--ok);color:#fff;border-color:var(--ok)}
+.copyfb{width:100%;min-height:180px;margin-top:10px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--line);border-radius:9px;padding:8px;background:light-dark(#f6f8f9,#1b1f22);color:var(--ink)}
 .reset{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;font-size:15px;border-radius:9px;min-height:44px;padding:6px 14px;cursor:pointer}
 </style>
 </head>
@@ -226,6 +228,7 @@ details li{margin-bottom:6px}
     <h2>Mellomregning</h2>
     <table><tbody id="calc"></tbody></table>
   </div>
+  <div class="card copycard"><button type="button" class="reset copybtn" data-copy="krav">Kopier utregning</button><textarea class="copyfb hide" readonly aria-label="Utregning som tekst"></textarea><p class="hint copyhint hide">Kopiering ble blokkert – marker teksten over og kopier manuelt.</p></div>
 </section>
 </main>
 <main class="wrap hide" data-panel="spenningsfall">
@@ -263,6 +266,7 @@ details li{margin-bottom:6px}
 <section class="res">
   <div id="sf_v" class="verdict"><b>–</b><span></span></div>
   <div class="card"><table><tbody id="sf_calc"></tbody></table><div id="sf_warn"></div></div>
+  <div class="card copycard"><button type="button" class="reset copybtn" data-copy="spenningsfall">Kopier utregning</button><textarea class="copyfb hide" readonly aria-label="Utregning som tekst"></textarea><p class="hint copyhint hide">Kopiering ble blokkert – marker teksten over og kopier manuelt.</p></div>
 </section>
 </main>
 
@@ -305,6 +309,7 @@ details li{margin-bottom:6px}
     <div class="lamp"><div id="ks_d2" class="dot"></div><div><h3 id="ks_k2t">Kabelens tåleevne</h3><p id="ks_k2"></p></div></div>
     <div class="lamp" id="ks_l3"><div id="ks_d3" class="dot"></div><div><h3 id="ks_k3t">Tåleevne ved Ik maks</h3><p id="ks_k3"></p></div></div>
     <div id="ks_warn"></div></div>
+  <div class="card copycard"><button type="button" class="reset copybtn" data-copy="kortslutning">Kopier utregning</button><textarea class="copyfb hide" readonly aria-label="Utregning som tekst"></textarea><p class="hint copyhint hide">Kopiering ble blokkert – marker teksten over og kopier manuelt.</p></div>
 </section>
 </main>
 
@@ -331,6 +336,7 @@ details li{margin-bottom:6px}
 <section class="res">
   <div id="cc_v" class="verdict"><b>–</b><span></span></div>
   <div class="card"><table><tbody id="cc_calc"></tbody></table><div id="cc_warn"></div></div>
+  <div class="card copycard"><button type="button" class="reset copybtn" data-copy="varmekabel">Kopier utregning</button><textarea class="copyfb hide" readonly aria-label="Utregning som tekst"></textarea><p class="hint copyhint hide">Kopiering ble blokkert – marker teksten over og kopier manuelt.</p></div>
 </section>
 </main>
 <main class="wrap hide" data-panel="kontinuitet">
@@ -351,6 +357,7 @@ details li{margin-bottom:6px}
 <section class="res">
   <div id="kt_v" class="verdict"><b>–</b><span></span></div>
   <div class="card"><table><tbody id="kt_calc"></tbody></table></div>
+  <div class="card copycard"><button type="button" class="reset copybtn" data-copy="kontinuitet">Kopier utregning</button><textarea class="copyfb hide" readonly aria-label="Utregning som tekst"></textarea><p class="hint copyhint hide">Kopiering ble blokkert – marker teksten over og kopier manuelt.</p></div>
 </section>
 </main>
 <section class="panel hide" data-panel="innstillinger">
@@ -685,6 +692,43 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;
 $('appInstall').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();try{const r=await deferred.userChoice;if(r.outcome==='accepted')$('appState').textContent='✓ Appen er installert.'}catch(e){}deferred=null;$('appInstall').classList.add('hide')});
 window.addEventListener('appinstalled',()=>{$('appState').textContent='✓ Appen er installert.';$('appInstall').classList.add('hide')});
 $('appBtn').addEventListener('click',()=>{const open=$('appGuide').classList.toggle('hide')===false;$('appBtn').setAttribute('aria-expanded',open);$('appBtn').textContent=open?'Skjul veiledning':'Hvordan lagre som app'});
+}
+
+/* ---- kopier utregning ---- */
+{
+const vis=e=>!!(e&&e.offsetParent!==null);
+const clean=t=>(t||'').replace(/\s+/g,' ').trim();
+function labelFor(p,el){const l=p.querySelector(`label[for="${el.id}"]`);return clean(l?l.textContent:el.id)}
+function panelText(k){
+  const p=document.querySelector(`[data-panel="${k}"]`);const name=clean(document.querySelector(`#tabs [data-tab="${k}"] .mt`)?.textContent);
+  const L=[`ELEKTROKONTROLL – ${name}`,new Date().toLocaleString('no-NO',{dateStyle:'short',timeStyle:'short'}),''];
+  L.push('INNDATA');
+  p.querySelectorAll('.form input, .form select, .form .seg').forEach(el=>{
+    if(!vis(el))return;
+    if(el.classList.contains('seg')){const b=el.querySelector('button[aria-pressed=true]');const h=clean(el.closest('.card')?.querySelector('h2')?.textContent);if(b)L.push(`- ${h}: ${clean(b.textContent)}`);return}
+    if(el.type==='checkbox'){L.push(`- ${labelFor(p,el)}: ${el.checked?'Ja':'Nei'}`);return}
+    let v=el.tagName==='SELECT'?clean(el.options[el.selectedIndex]?.text):clean(el.value);
+    if(v==='')return;L.push(`- ${labelFor(p,el)}: ${v}`)});
+  L.push('','RESULTAT');
+  const r=p.querySelector('.res');
+  const v=r.querySelector('.verdict');if(v){const b=clean(v.querySelector('b')?.textContent),sp=clean(v.querySelector('span')?.textContent);L.push(`${b}${sp?' – '+sp:''}`)}
+  r.querySelectorAll('.lamp').forEach(l=>{if(!vis(l))return;L.push(`- ${clean(l.querySelector('h3')?.textContent)}: ${clean(l.querySelector('p')?.textContent)}`)});
+  r.querySelectorAll('.sug').forEach(x=>{const t=clean(x.textContent);if(t&&vis(x))L.push(t)});
+  const rows=[...r.querySelectorAll('tbody tr')].filter(vis);
+  if(rows.length){L.push('','MELLOMREGNING');rows.forEach(tr=>{const c=tr.querySelectorAll('td');L.push(`- ${clean(c[0]?.textContent)}: ${clean(c[1]?.textContent)}`)})}
+  const w=[...r.querySelectorAll('.warn')].filter(vis).map(x=>clean(x.textContent));
+  if(w.length){L.push('','MERKNADER');w.forEach(x=>L.push('- '+x))}
+  L.push('','Beregnet med Elektrokontroll – elektrokontroll.github.io','Hjelpeverktøy – kontroller mot NEK 400 og produsentens datablad.');
+  return L.join('\n')}
+async function copyText(t){
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);return true}}catch(e){}
+  try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
+document.querySelectorAll('.copybtn').forEach(btn=>btn.addEventListener('click',async()=>{
+  const card=btn.closest('.copycard'),fb=card.querySelector('.copyfb'),hint=card.querySelector('.copyhint');
+  const t=panelText(btn.dataset.copy);
+  if(await copyText(t)){fb.classList.add('hide');hint.classList.add('hide');btn.classList.add('done');btn.textContent='✓ Kopiert';setTimeout(()=>{btn.classList.remove('done');btn.textContent='Kopier utregning'},2000)}
+  else{fb.value=t;fb.classList.remove('hide');hint.classList.remove('hide');fb.focus();fb.select()}}));
+window.__panelText=panelText;
 }
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){try{
   const hadCtrl=!!navigator.serviceWorker.controller;let reloaded=false;
