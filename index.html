@@ -205,6 +205,7 @@ details li{margin-bottom:6px}
       <summary>Slik regnes det</summary>
       <ul>
         <li><b>Generelt, NEK 400-4-43 avsnitt 433.1:</b> Krav 1: I<sub>B</sub> ≤ I<sub>n</sub> ≤ I<sub>z</sub>. Krav 2: I<sub>2</sub> ≤ 1,45·I<sub>z</sub>.</li>
+        <li><b>Særnorsk krav, NEK 400 533.2</b> (PVC-isolert Cu ≤ 4 mm², gjelder ikke i bolig – 823.533.2): 1,5 mm² maks 10 A i A1/A2 og 13 A ellers, 2,5 mm² maks 16 A, 4 mm² maks 20 A i A1/A2 og 25 A ellers.</li>
         <li><b>Bolig, NEK 400-8-823 avsnitt 823.433.1</b> (Cu 1,5–4 mm²): Krav 1: I<sub>B</sub> ≤ I<sub>n</sub>. Krav 2: I<sub>2</sub> ≤ I<sub>z</sub> (ingen 1,45-margin). Over 4 mm² brukes de generelle kravene.</li>
         <li>I<sub>z</sub> = tabellverdi (NEK 400-5-52, tabell 52B) × k<sub>temp</sub> × k<sub>samlet</sub> × k<sub>isolasjon</sub> × ekstra faktor.</li>
         <li>Aluminium følger alltid de generelle kravene (433.1).</li>
@@ -221,6 +222,7 @@ details li{margin-bottom:6px}
     <div class="lamp"><div id="d1" class="dot"></div><div><h3 id="k1t">Krav 1</h3><p id="k1"></p></div></div>
     <div class="lamp"><div id="d2" class="dot"></div><div style="flex:1"><h3 id="k2t">Krav 2</h3><p id="k2"></p>
       <div class="meter"><div class="ml"><span>I2 mot grense</span><span id="mtxt"></span></div><div id="mbar" class="bar"><i id="mfill"></i></div></div></div></div>
+    <div class="lamp hide" id="l3"><div id="d3" class="dot"></div><div><h3 id="k3t">Særnorsk krav (533.2)</h3><p id="k3"></p></div></div>
     <div id="sug" class="sug"></div>
     <div id="warn"></div>
   </div>
@@ -424,11 +426,15 @@ function k2of(dev,In){
 function setSeg(name,v){st[name]=v;$(name).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
 function save(){try{const o={st,al:$('setAl').checked};fields.forEach(k=>o[k]=$(k).value);localStorage.setItem('kurskontroll',JSON.stringify(o))}catch(e){}}
 function load(){try{const o=JSON.parse(localStorage.getItem('kurskontroll')||'null');if(!o)return;$('setAl').checked=!!o.al;if(o.mat)$('mat').value=o.mat;fillSizes();fields.forEach(k=>{if(o[k]!=null)$(k).value=o[k]});segs.forEach(s=>o.st&&o.st[s]&&setSeg(s,o.st[s]))}catch(e){}}
-function check(rule,mm,IB,In,Iz,I2,mat){
+/* Særnorsk krav NEK 400 533.2: maks In for PVC-isolert Cu-kabel <= 4 mm2 (gjelder ikke i bolig, 823.533.2) */
+function max5332(mm,ins,mat,isA){if(mat!=='cu'||ins!=='pvc')return null;if(mm===1.5)return isA?10:13;if(mm===2.5)return 16;if(mm===4)return isA?20:25;return null}
+function check(rule,mm,IB,In,Iz,I2,mat,m533){
   const bol=rule==='bolig'&&mat==='cu'&&mm<=4;
   const k1=bol?IB<=In:(IB<=In&&In<=Iz);
   const lim=bol?Iz:1.45*Iz;
-  return{bol,k1,k2:I2<=lim+1e-9,lim}}
+  const k3=(bol||m533==null)?null:In<=m533;
+  return{bol,k1,k2:I2<=lim+1e-9,k3,lim}}
+const DEVN={mcb:'B/C/D (I2 = 1,45·In)',bk:'Bk/Ck (I2 = 1,2·In)',k13:'vern med I2 = 1,3·In',gg:'gG-sikring',eff:'effektbryter'};
 function calc(){
   const alOn=$('setAl').checked;if(!alOn&&$('mat').value!=='cu'){$('mat').value='cu';fillSizes()}
   $('matw').classList.toggle('hide',!alOn);
@@ -470,28 +476,36 @@ function calc(){
   if(nl==='2'&&st.ibmode==='p'&&$('sys').value!=='1-230')warns.push('Trefase-last med 2 belastede ledere valgt – vanligvis skal det være 3.');
   const ok=[IB,In,Iz,I2].every(Number.isFinite)&&IB>=0&&In>0;
   if(ok&&IB>In)warns.unshift(`I<sub>B</sub> (${f(IB,2)} A) er høyere enn merkestrømmen In (${f(In)} A). Det er aldri tillatt – velg vern med In ≥ I<sub>B</sub>, og kontroller kabelen på nytt.`);
-  const r=ok?check(rule,mm,IB,In,Iz,I2,mat):null;
+  const isA=/^A/.test(baseMet)||iso>0;
+  const m533=max5332(mm,ins,mat,isA);
+  const r=ok?check(rule,mm,IB,In,Iz,I2,mat,m533):null;
+  const devN=DEVN[dev]||`vern med I2 = ${f(k,2)}·In`;
   // lamper
   const set=(d,good)=>{$(d).className='dot '+(good==null?'':good?'ok':'bad')};
-  if(!ok){set('d1');set('d2');$('verdict').className='verdict';$('verdict').innerHTML='<b>–</b><span>Sjekk inndata</span>';$('k1').textContent='';$('k2').textContent=''}
+  if(!ok){set('d1');set('d2');$('l3').classList.add('hide');$('verdict').className='verdict';$('verdict').innerHTML='<b>–</b><span>Sjekk inndata</span>';$('k1').textContent='';$('k2').textContent=''}
   else{
     set('d1',r.k1);set('d2',r.k2);
     $('k1t').textContent='Krav 1 '+(r.k1?'OK':'IKKE OK');
     $('k2t').textContent='Krav 2 '+(r.k2?'OK':'IKKE OK');
-    $('k1').textContent=r.bol?`IB ${f(IB,2)} A ≤ In ${f(In)} A`:`IB ${f(IB,2)} A ≤ In ${f(In)} A ≤ Iz ${f(Iz)} A`;
-    $('k2').textContent=r.bol?`I2 ${f(I2)} A ≤ Iz ${f(Iz)} A`:`I2 ${f(I2)} A ≤ 1,45·Iz = ${f(r.lim)} A`;
-    const all=r.k1&&r.k2;
+    const op=(a,b)=>a<=b+1e-9?'≤':'>';$('k1').textContent=r.bol?`IB ${f(IB,2)} A ${op(IB,In)} In ${f(In)} A`:`IB ${f(IB,2)} A ${op(IB,In)} In ${f(In)} A ${op(In,Iz)} Iz ${f(Iz)} A`;
+    $('k2').textContent=r.bol?`I2 ${f(I2)} A ${op(I2,Iz)} Iz ${f(Iz)} A`:`I2 ${f(I2)} A ${op(I2,r.lim)} 1,45·Iz = ${f(r.lim)} A`;
+    const show3=m533!=null;$('l3').classList.toggle('hide',!show3);
+    if(show3){if(r.bol){set('d3',null);$('k3t').textContent='Særnorsk krav (533.2) – gjelder ikke i bolig';$('k3').textContent=`Erstattes av 823.433.1 i bolig. Utenfor bolig: In ≤ ${m533} A for ${String(mm).replace('.',',')} mm² PVC${isA?' (A1/A2 / isolert)':''}.`}
+      else{set('d3',r.k3);$('k3t').textContent='Særnorsk krav (533.2) '+(r.k3?'OK':'IKKE OK');$('k3').textContent=`In ${f(In)} A ${op(In,m533)} ${m533} A (maks for ${String(mm).replace('.',',')} mm² PVC${isA?', A1/A2':''})`}}
+    const all=r.k1&&r.k2&&r.k3!==false;
     $('verdict').className='verdict '+(all?'ok':'bad');
-    $('verdict').innerHTML=`<b>${all?'OK':'IKKE OK'}</b><span>${r.bol?'Bolig, NEK 400-8-823 (823.433.1)':'NEK 400-4-43 (433.1)'} · ${String(mm).replace('.',',')} mm² ${mat==='al'?'Al ':''}${ins.toUpperCase()} · ${baseMet}</span>`;
+    $('verdict').innerHTML=`<b>${all?'OK':'IKKE OK'}</b><span>${r.bol?'Bolig, NEK 400-8-823 (823.433.1)':'NEK 400-4-43 (433.1)'+(m533!=null?' + 533.2':'')} · ${String(mm).replace('.',',')} mm² ${mat==='al'?'Al ':''}${ins.toUpperCase()} · ${baseMet} · ${devN}</span>`;
     const pct=Math.min(I2/r.lim,1.5);
     $('mfill').style.width=Math.min(pct/1.5*100,100)+'%';
     $('mbar').className='bar'+(r.k2?'':' bad');
-    $('mini').className='mini '+(all?'ok':'bad');$('minib').textContent=all?'OK':'IKKE OK';$('minis').textContent=`K1 ${r.k1?'OK':'feil'} · K2 ${r.k2?'OK':'feil'} · Iz ${f(Iz)} A · I2 ${f(I2)} A`;
+    $('mini').className='mini '+(all?'ok':'bad');$('minib').textContent=all?'OK':'IKKE OK';$('minis').textContent=`K1 ${r.k1?'OK':'feil'} · K2 ${r.k2?'OK':'feil'}${r.k3===false?' · 533.2 feil':''} · Iz ${f(Iz)} A · I2 ${f(I2)} A`;
     $('mtxt').textContent=f(I2/r.lim*100,0)+' %';
     // forslag
-    const pass=INSTD.filter(v=>{const c=check(rule,mm,IB,v,Iz,k2of(dev,v)*v,mat);return c.k1&&c.k2});
-    const maxIn=INSTD.filter(v=>{const c=check(rule,mm,0,v,Iz,k2of(dev,v)*v,mat);return c.k1&&c.k2}).pop();
-    let s=maxIn?`Største standardvern med denne kabelen og vern-typen: <b>${maxIn} A</b>.`:'Ingen standard vernstørrelse oppfyller kravene med denne kabelen.';
+    const okc=c=>c.k1&&c.k2&&c.k3!==false;
+    const pass=INSTD.filter(v=>okc(check(rule,mm,IB,v,Iz,k2of(dev,v)*v,mat,m533)));
+    const maxIn=INSTD.filter(v=>okc(check(rule,mm,0,v,Iz,k2of(dev,v)*v,mat,m533))).pop();
+    let s=maxIn?`Største standardvern med ${devN}, forlegning ${baseMet}: <b>${maxIn} A</b>.`:'Ingen standard vernstørrelse oppfyller kravene med denne kabelen.';
+    if(maxIn&&r.bol&&m533!=null&&maxIn>m533)s+=` <br><span class="hint" style="font-size:14px">Gjelder bare i bolig. Utenfor bolig begrenser særnorsk krav 533.2 dette til ${m533} A.</span>`;
     if(maxIn&&IB>maxIn)s+=' I<sub>B</sub> er større enn dette – velg større tverrsnitt, annen forlegning eller vern med lavere I2.';
     else if(!all&&pass.length)s+=` Med I<sub>B</sub> = ${f(IB,2)} A består: ${pass.join(', ')} A.`;
     $('sug').innerHTML=s}
